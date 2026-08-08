@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tri des Cubes Magiques - Jeu 3D pour enfants</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff5e78">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Comic Sans MS', 'Baloo 2', 'Trebuchet MS', sans-serif;
+    background: linear-gradient(#ffe8d6, #ffd3e0);
+    touch-action: none;
+  }
+  #canvas-container { position: absolute; inset: 0; cursor: pointer; }
+  canvas { display: block; }
+
+  #hud {
+    position: absolute; top: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+  }
+  .badge {
+    background: rgba(255,255,255,0.9);
+    border-radius: 20px;
+    padding: 10px 18px;
+    font-weight: bold;
+    font-size: 20px;
+    color: #ff5e78;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+  }
+  #title-badge { color: #7a5cff; font-size: 18px; }
+
+  #banner {
+    position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
+    background: rgba(255,255,255,0.92);
+    padding: 8px 22px; border-radius: 18px;
+    font-size: 17px; font-weight: bold; color: #555;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    z-index: 10; text-align: center;
+    transition: transform 0.15s ease;
+    max-width: 90vw;
+  }
+
+  #message {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    background: rgba(255,255,255,0.96);
+    padding: 28px 36px;
+    border-radius: 24px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    z-index: 20;
+    display: none;
+  }
+  #message h1 { color: #ff5e78; font-size: 32px; margin-bottom: 10px; }
+  #message p { color: #555; font-size: 18px; margin-bottom: 16px; }
+  #message button {
+    background: #7a5cff; color: white; border: none;
+    padding: 12px 28px; border-radius: 16px;
+    font-size: 18px; font-weight: bold; cursor: pointer;
+    font-family: inherit;
+  }
+  #message button:active { transform: scale(0.96); }
+
+  #feedback {
+    position: absolute; top: 40%; left: 50%;
+    transform: translate(-50%,-50%) scale(0);
+    font-size: 60px;
+    z-index: 15;
+    pointer-events: none;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+    opacity: 0;
+  }
+  #feedback.show { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+
+  #start-screen {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg,#ffe8d6,#ffd3e0);
+    z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 26px; padding: 20px; text-align: center;
+  }
+  #start-screen h1 { font-size: 34px; color: #ff5e78; text-shadow: 0 3px 0 rgba(0,0,0,0.08); }
+  #start-screen p { font-size: 16px; color: #666; max-width: 480px; }
+  #mode-choices { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+  .mode-card {
+    background: rgba(255,255,255,0.95);
+    border-radius: 24px;
+    padding: 24px 26px;
+    width: 220px;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.15);
+    cursor: pointer; border: none;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    font-family: inherit;
+  }
+  .mode-card:active { transform: scale(0.97); }
+  .mode-card .emoji { font-size: 46px; }
+  .mode-card h2 { font-size: 19px; color: #7a5cff; }
+  .mode-card p { font-size: 13px; color: #666; }
+  #mode-test .emoji, #mode-test h2 { color: #ff5e78; }
+
+  #mode-switch-btn {
+    position: absolute; bottom: 16px; right: 16px;
+    background: rgba(255,255,255,0.9);
+    border: none; border-radius: 16px;
+    padding: 8px 14px; font-size: 13px; font-weight: bold; color: #7a5cff;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    z-index: 10; cursor: pointer; font-family: inherit;
+  }
+
+  #music-toggle-btn {
+    position: absolute; bottom: 60px; right: 16px;
+    background: rgba(255,255,255,0.9);
+    border: none; border-radius: 16px;
+    padding: 8px 14px; font-size: 13px; font-weight: bold; color: #3ca554;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    z-index: 10; cursor: pointer; font-family: inherit;
+  }
+  #music-toggle-btn.playing { color: #ff5e78; }
+
+  #add-cubes-panel {
+    position: absolute; bottom: 16px; left: 16px;
+    background: rgba(255,255,255,0.92);
+    border-radius: 18px;
+    padding: 10px 14px;
+    display: none;
+    align-items: center; gap: 10px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    z-index: 10; font-family: inherit;
+  }
+  #add-cubes-panel .stepper-btn {
+    width: 34px; height: 34px; border-radius: 10px; border: none;
+    background: #eee; color: #444; font-size: 18px; font-weight: bold; cursor: pointer;
+  }
+  #add-cubes-panel .stepper-btn:active { background: #ddd; }
+  #add-cubes-count { font-size: 17px; font-weight: bold; color: #333; min-width: 18px; text-align: center; }
+  #add-cubes-btn {
+    background: #e07b00; color: white; border: none; border-radius: 12px;
+    padding: 8px 14px; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit;
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div id="start-screen">
+  <h1>🧊 Tri des Cubes Magiques</h1>
+  <p>Choisis comment tu veux jouer :</p>
+  <div id="mode-choices">
+    <button class="mode-card" id="mode-test">
+      <span class="emoji">🎯</span>
+      <h2>Mode Test</h2>
+      <p>Trie chaque cube sur le tapis de la même couleur !</p>
+    </button>
+    <button class="mode-card" id="mode-free">
+      <span class="emoji">🎨</span>
+      <h2>Mode Libre</h2>
+      <p>Mélange les couleurs comme tu veux, sur n'importe quel plateau !</p>
+    </button>
+    <button class="mode-card" id="mode-build">
+      <span class="emoji">🏗️</span>
+      <h2>Construction</h2>
+      <p>Pas de plateau ! Empile et arrange les cubes pour créer des figures.</p>
+    </button>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="badge" id="title-badge">🧊 Tri des Cubes</div>
+  <div class="badge" id="score-badge"><span id="score-emoji">✅</span> <span id="score">0</span> / <span id="total">0</span></div>
+</div>
+
+<button id="finish-build-btn" style="display:none; position:absolute; top:70px; right:14px; background:#3ca554; color:white; border:none; border-radius:16px; padding:10px 18px; font-size:15px; font-weight:bold; box-shadow:0 4px 10px rgba(0,0,0,0.15); z-index:10; font-family:inherit;">🏆 Ma figure est prête !</button>
+
+<button id="mode-switch-btn">🔀 Changer de mode</button>
+<button id="music-toggle-btn">🔊 Musique alphabet</button>
+
+<div id="add-cubes-panel">
+  <button class="stepper-btn" id="add-minus">−</button>
+  <span id="add-cubes-count">3</span>
+  <button class="stepper-btn" id="add-plus">+</button>
+  <button id="add-cubes-btn">➕ Ajouter des cubes</button>
+</div>
+
+<div id="banner">Maintiens ton doigt sur un cube et glisse-le jusqu'au tapis de la même couleur ! 🎡</div>
+<div id="feedback">👍</div>
+
+<div id="message">
+  <h1 id="msg-title">🎉 Bravo !</h1>
+  <p id="msg-text">Tu as bien trié tous les cubes !</p>
+  <button id="restart-btn">Rejouer</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ---------- Setup ----------
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xffe8d6, 25, 55);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 200);
+camera.position.set(0, 19, 19);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- Lights ----------
+const hemi = new THREE.HemisphereLight(0xffffff, 0xaaaacc, 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4d6, 1.0);
+sun.position.set(10, 20, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
+sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
+scene.add(sun);
+
+// ---------- Floor ----------
+const floorGeo = new THREE.CircleGeometry(20, 40);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0xfff2e0, roughness: 0.9 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------- Construction platform (Mode Construction only) ----------
+// a big colorful turning plate that fills the whole play space
+function makePlatformTexture(){
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const palette = [0xff6b9d, 0xffd93d, 0x6bcbff, 0x6bd97e, 0xa06bff, 0xff9f43];
+  const cx = size/2, cy = size/2, segments = 12;
+  for (let i=0;i<segments;i++){
+    const a0 = (i/segments)*Math.PI*2;
+    const a1 = ((i+1)/segments)*Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy, size/2, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = '#' + palette[i % palette.length].toString(16).padStart(6,'0');
+    ctx.fill();
+  }
+  // playful white dots scattered on top
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  for (let i=0;i<40;i++){
+    const a = Math.random()*Math.PI*2;
+    const r = Math.random()*size/2*0.92;
+    const x = cx + Math.cos(a)*r, y = cy + Math.sin(a)*r;
+    ctx.beginPath();
+    ctx.arc(x,y, 5+Math.random()*8, 0, Math.PI*2);
+    ctx.fill();
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+const buildPlatformGeo = new THREE.CylinderGeometry(17, 17, 0.3, 48);
+const buildPlatformMat = new THREE.MeshStandardMaterial({ map: makePlatformTexture(), roughness: 0.7 });
+const buildPlatform = new THREE.Mesh(buildPlatformGeo, buildPlatformMat);
+buildPlatform.position.y = 0.02;
+buildPlatform.receiveShadow = true;
+buildPlatform.visible = false;
+scene.add(buildPlatform);
+let platformHue = 0;
+
+// ---------- Color palette ----------
+const COLORS = [
+  { name: 'rouge',  hex: 0xff5e5e, dark: 0xcc3c3c },
+  { name: 'bleu',   hex: 0x5ea1ff, dark: 0x3c74cc },
+  { name: 'jaune',  hex: 0xffd93d, dark: 0xd9ac00 },
+  { name: 'vert',   hex: 0x6bd97e, dark: 0x3ca554 }
+];
+
+// Arabic alphabet letters shown on the cube faces
+const SYMBOLS = ['ا','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
+
+function drawSymbol(ctx, letter, size){
+  ctx.save();
+  ctx.translate(size/2, size/2);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = size*0.02;
+  ctx.font = 'bold ' + Math.round(size*0.5) + 'px "Arial", "Traditional Arabic", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.direction = 'rtl';
+  ctx.strokeText(letter, 0, size*0.04);
+  ctx.fillText(letter, 0, size*0.04);
+  ctx.restore();
+}
+
+function makeCubeTexture(colorHex, symbol){
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const c = '#' + colorHex.toString(16).padStart(6,'0');
+  ctx.fillStyle = c;
+  ctx.fillRect(0,0,size,size);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5,5,size-10,size-10);
+  drawSymbol(ctx, symbol, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+
+function makePlainTexture(colorHex){
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const c = '#' + colorHex.toString(16).padStart(6,'0');
+  ctx.fillStyle = c;
+  ctx.fillRect(0,0,size,size);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3,3,size-6,size-6);
+  return new THREE.CanvasTexture(canvas);
+}
+
+// ---------- Zones (mats) around the circle ----------
+const ZONE_RADIUS = 12;
+const zonePositions = [
+  { x: 0, z: -ZONE_RADIUS },
+  { x: ZONE_RADIUS, z: 0 },
+  { x: 0, z: ZONE_RADIUS },
+  { x: -ZONE_RADIUS, z: 0 },
+];
+
+const zones = [];
+COLORS.forEach((col, i) => {
+  const pos = zonePositions[i];
+  const group = new THREE.Group();
+
+  const matGeo = new THREE.CylinderGeometry(3.6, 3.6, 0.25, 32);
+  const matMat = new THREE.MeshStandardMaterial({ color: col.hex, roughness: 0.7 });
+  const mat = new THREE.Mesh(matGeo, matMat);
+  mat.position.y = 0.12;
+  mat.receiveShadow = true;
+  mat.castShadow = true;
+  group.add(mat);
+
+  group.position.set(pos.x, 0, pos.z);
+
+  // slots inside the mat where cubes can pile up unevenly, like a natural heap
+  // spaced well beyond the cube's diagonal footprint so cubes never clip into each other
+  const slotDefs = [
+    {x:0,z:0},
+    {x:2.2,z:0}, {x:-2.2,z:0}, {x:0,z:2.2}, {x:0,z:-2.2}
+  ];
+  const slots = slotDefs.map(d => ({ x:d.x, z:d.z, height:0 }));
+
+  group.userData = { isZone: true, colorIndex: i, stackCount: 0, slots, spinSpeed: 0.15 + Math.random()*0.1 };
+  scene.add(group);
+  zones.push(group);
+});
+
+// ---------- Cubes pool (poured randomly on the floor) ----------
+const CUBE_SIZE = 1.4;
+let cubes = [];        // cubes still on the floor, waiting to be sorted
+let selectedCube = null;
+let selectionRing = null;
+let score = 0;
+let totalCubes = 0;
+let won = false;
+
+function makeSelectionRing(){
+  const geo = new THREE.RingGeometry(0.95, 1.15, 24);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent:true, opacity:0.9 });
+  const ring = new THREE.Mesh(geo, mat);
+  ring.rotation.x = -Math.PI/2;
+  ring.visible = false;
+  scene.add(ring);
+  return ring;
+}
+selectionRing = makeSelectionRing();
+
+function randomFloorPos(existingPositions){
+  let pos, tries = 0;
+  do {
+    const angle = Math.random()*Math.PI*2;
+    const r = 1.0 + Math.random()*5.2;
+    pos = { x: Math.cos(angle)*r, z: Math.sin(angle)*r };
+    tries++;
+  } while (existingPositions.some(p => Math.hypot(p.x-pos.x, p.z-pos.z) < 1.6) && tries < 30);
+  return pos;
+}
+
+function makeCube(colorIndex, symbol){
+  const col = COLORS[colorIndex];
+  const faceTex = makeCubeTexture(col.hex, symbol);
+  const sideTex = makePlainTexture(col.hex);
+  const materials = [
+    new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.5 }),
+  ];
+  const geo = new THREE.BoxGeometry(CUBE_SIZE,CUBE_SIZE,CUBE_SIZE);
+  const cube = new THREE.Mesh(geo, materials);
+  cube.castShadow = true;
+  cube.receiveShadow = true;
+  return cube;
+}
+
+function pourCubes(){
+  // clear old floor cubes
+  cubes.forEach(c => { if (c.mesh.parent) c.mesh.parent.remove(c.mesh); });
+  cubes = [];
+
+  // also clear any cubes already piled onto the mats from a previous game/mode
+  // (fixes Mode Test showing leftover mixed colors after playing Mode Libre)
+  zones.forEach(z => {
+    while (z.children.length > 1){ z.remove(z.children[z.children.length-1]); }
+    z.userData.stackCount = 0;
+    z.userData.slots.forEach(s => { s.height = 0; });
+    z.visible = (gameMode !== 'build');
+  });
+
+  const count = 6 + Math.floor(Math.random()*5); // random 6 to 10 cubes
+  totalCubes = count;
+  document.getElementById('total').textContent = totalCubes;
+  document.getElementById('score-badge').style.display = gameMode === 'build' ? 'none' : '';
+  document.getElementById('finish-build-btn').style.display = gameMode === 'build' ? 'block' : 'none';
+  document.getElementById('add-cubes-panel').style.display = gameMode === 'build' ? 'flex' : 'none';
+  floor.visible = (gameMode !== 'build');
+  buildPlatform.visible = (gameMode === 'build');
+  if (gameMode === 'build') buildPlatform.material.map = makePlatformTexture();
+
+  const placed = [];
+  for (let i=0;i<count;i++){
+    const colorIndex = Math.floor(Math.random()*COLORS.length);
+    const symbol = SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)];
+    const mesh = makeCube(colorIndex, symbol);
+    const floorPos = randomFloorPos(placed);
+    placed.push(floorPos);
+
+    mesh.position.set(floorPos.x, 9 + Math.random()*4, floorPos.z);
+    mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+    scene.add(mesh);
+
+    const cubeData = {
+      mesh, colorIndex, floorPos,
+      falling: true, landed: false, moving: false,
+      landY: CUBE_SIZE/2
+    };
+    mesh.userData = cubeData;
+    cubes.push(cubeData);
+  }
+
+  if (gameMode === 'build') suggestFigure();
+}
+
+// ---------- Score ----------
+function updateScore(){
+  document.getElementById('score').textContent = score;
+}
+
+function showMessage(title, text){
+  document.getElementById('msg-title').textContent = title;
+  document.getElementById('msg-text').innerHTML = text;
+  document.getElementById('message').style.display = 'block';
+}
+
+function flashFeedback(emoji){
+  const el = document.getElementById('feedback');
+  el.textContent = emoji;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 500);
+}
+
+function setBanner(text){
+  document.getElementById('banner').textContent = text;
+}
+
+document.getElementById('restart-btn').addEventListener('click', () => {
+  document.getElementById('message').style.display = 'none';
+  score = 0; won = false;
+  updateScore();
+  draggingCube = null;
+  selectionRing.visible = false;
+  setBanner(bannerDefaultText());
+  pourCubes();
+});
+
+// ---------- Drag & drop interaction (press and hold a cube, slide it to a mat) ----------
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let draggingCube = null;
+let dragOffsetX = 0, dragOffsetZ = 0;
+let lastPointerX = 0, lastPointerY = 0;
+const DRAG_HEIGHT = CUBE_SIZE/2 + 1.1;
+const dragPlane = new THREE.Plane(new THREE.Vector3(0,1,0), -DRAG_HEIGHT);
+const dragPoint = new THREE.Vector3();
+
+function setPointerNDC(clientX, clientY){
+  pointer.x = (clientX/window.innerWidth)*2 - 1;
+  pointer.y = -(clientY/window.innerHeight)*2 + 1;
+}
+
+function onDragStart(clientX, clientY){
+  if (won || draggingCube) return;
+  setPointerNDC(clientX, clientY);
+  raycaster.setFromCamera(pointer, camera);
+  const cubeMeshes = cubes.filter(c => c.landed && !c.moving && !c.dragging).map(c => c.mesh);
+  const hits = raycaster.intersectObjects(cubeMeshes, false);
+  if (hits.length === 0) return;
+  const mesh = hits[0].object;
+  const cubeData = cubes.find(c => c.mesh === mesh);
+  if (!cubeData) return;
+
+  // if the cube is currently riding the spinning platform, detach it back to
+  // world space so the drag math (and the pointer) can grab it cleanly
+  if (mesh.parent === buildPlatform){
+    const worldPos = new THREE.Vector3();
+    const worldQuat = new THREE.Quaternion();
+    mesh.getWorldPosition(worldPos);
+    mesh.getWorldQuaternion(worldQuat);
+    buildPlatform.remove(mesh);
+    scene.add(mesh);
+    mesh.position.copy(worldPos);
+    mesh.quaternion.copy(worldQuat);
+  }
+
+  draggingCube = cubeData;
+  cubeData.dragging = true;
+  cubeData.falling = false;
+  selectionRing.visible = true;
+  setBanner(gameMode === 'build' ? 'Glisse le cube où tu veux pour construire ta figure !' :
+    gameMode === 'free' ? 'Glisse le cube vers le plateau que tu veux !' : 'Bouge la souris en rond pour tourner le cube et voir ses lettres, puis glisse-le jusqu\'au tapis de la même couleur !');
+
+  raycaster.ray.intersectPlane(dragPlane, dragPoint);
+  dragOffsetX = mesh.position.x - (dragPoint ? dragPoint.x : mesh.position.x);
+  dragOffsetZ = mesh.position.z - (dragPoint ? dragPoint.z : mesh.position.z);
+
+  // track raw pointer movement separately, used to spin the cube while it's held
+  lastPointerX = clientX;
+  lastPointerY = clientY;
+}
+
+function onDragMove(clientX, clientY){
+  if (!draggingCube) return;
+  setPointerNDC(clientX, clientY);
+  raycaster.setFromCamera(pointer, camera);
+  if (raycaster.ray.intersectPlane(dragPlane, dragPoint)){
+    draggingCube.mesh.position.x = dragPoint.x + dragOffsetX;
+    draggingCube.mesh.position.z = dragPoint.z + dragOffsetZ;
+    draggingCube.mesh.position.y = DRAG_HEIGHT;
+  }
+
+  // turn the cube as the mouse/finger moves, so the child can see every face
+  // (and every letter) and choose the right mat before dropping it
+  const dx = clientX - lastPointerX;
+  const dy = clientY - lastPointerY;
+  draggingCube.mesh.rotation.y += dx * 0.012;
+  draggingCube.mesh.rotation.x += dy * 0.012;
+  lastPointerX = clientX;
+  lastPointerY = clientY;
+}
+
+function onDragEnd(){
+  if (!draggingCube) return;
+  const cubeData = draggingCube;
+  draggingCube = null;
+  cubeData.dragging = false;
+  selectionRing.visible = false;
+
+  if (gameMode === 'build'){
+    handleBuildDrop(cubeData);
+    return;
+  }
+
+  // is the cube hovering over a mat?
+  let targetZone = null;
+  for (const zone of zones){
+    const dx = cubeData.mesh.position.x - zone.position.x;
+    const dz = cubeData.mesh.position.z - zone.position.z;
+    if (Math.hypot(dx,dz) < 3.4){ targetZone = zone; break; }
+  }
+
+  if (targetZone && (gameMode === 'free' || targetZone.userData.colorIndex === cubeData.colorIndex)){
+    pileCubeOnZone(cubeData, targetZone);
+  } else {
+    if (targetZone){
+      flashFeedback('🤔');
+      setBanner("Pas cette couleur ! Glisse-le vers le bon tapis.");
+    } else {
+      setBanner(bannerDefaultText());
+    }
+    // drop it back down right where it was released
+    cubeData.floorPos = { x: cubeData.mesh.position.x, z: cubeData.mesh.position.z };
+    cubeData.falling = true;
+    cubeData.landed = false;
+    cubeData.landY = CUBE_SIZE/2;
+  }
+}
+
+// Mode Construction: no mats needed - drop a cube anywhere on the floor, or right on
+// top of another cube to stack it and build a figure. Nothing is ever "wrong" here.
+const PLAY_BOUND = 17;
+function handleBuildDrop(cubeData){
+  const mesh = cubeData.mesh; // still parented to the scene (world coords) while dragging
+
+  // clamp inside the floor
+  mesh.position.x = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, mesh.position.x));
+  mesh.position.z = Math.max(-PLAY_BOUND, Math.min(PLAY_BOUND, mesh.position.z));
+
+  // is it hovering right above another cube? if so, stack neatly on top of it
+  // (other cubes may already be riding the spinning platform, so compare world positions)
+  let base = null, baseTop = -Infinity;
+  const worldTmp = new THREE.Vector3();
+  cubes.forEach(o => {
+    if (o === cubeData || o.dragging) return;
+    o.mesh.getWorldPosition(worldTmp);
+    const dx = mesh.position.x - worldTmp.x;
+    const dz = mesh.position.z - worldTmp.z;
+    if (Math.hypot(dx,dz) < CUBE_SIZE*0.85){
+      const topY = worldTmp.y + CUBE_SIZE/2;
+      if (topY > baseTop){ baseTop = topY; base = { x: worldTmp.x, z: worldTmp.z }; }
+    }
+  });
+
+  if (base){
+    mesh.position.x = base.x;
+    mesh.position.z = base.z;
+    cubeData.landY = baseTop + CUBE_SIZE/2;
+  } else {
+    cubeData.landY = CUBE_SIZE/2;
+  }
+
+  cubeData.floorPos = { x: mesh.position.x, z: mesh.position.z };
+  cubeData.falling = true;
+  cubeData.landed = false;
+}
+
+container.addEventListener('mousedown', (e) => onDragStart(e.clientX, e.clientY));
+window.addEventListener('mousemove', (e) => onDragMove(e.clientX, e.clientY));
+window.addEventListener('mouseup', () => onDragEnd());
+
+container.addEventListener('touchstart', (e) => {
+  if (e.touches.length > 0){
+    e.preventDefault();
+    onDragStart(e.touches[0].clientX, e.touches[0].clientY);
+  }
+}, { passive: false });
+window.addEventListener('touchmove', (e) => {
+  if (draggingCube && e.touches.length > 0){
+    e.preventDefault();
+    onDragMove(e.touches[0].clientX, e.touches[0].clientY);
+  }
+}, { passive: false });
+window.addEventListener('touchend', () => onDragEnd());
+
+function pileCubeOnZone(cubeData, zone){
+  const mesh = cubeData.mesh;
+
+  // correct (or free mode): cube travels to zone and STACKS there permanently (conserved, not removed)
+  cubeData.moving = true;
+  flashFeedback(gameMode === 'free' ? '🎨' : '🌟');
+  setBanner(gameMode === 'free' ? 'Beau mélange ! Continue avec le prochain cube.' : 'Bravo ! Glisse le prochain cube.');
+
+  zone.userData.stackCount++;
+
+  // pick a random slot on the mat so cubes pile up unevenly, like a real heap
+  const slots = zone.userData.slots;
+  const slot = slots[Math.floor(Math.random()*slots.length)];
+  const jitterX = (Math.random()-0.5)*0.12;
+  const jitterZ = (Math.random()-0.5)*0.12;
+  const localX = slot.x + jitterX;
+  const localZ = slot.z + jitterZ;
+  const localY = 0.25 + CUBE_SIZE/2 + slot.height;
+  slot.height += CUBE_SIZE * 1.06; // consistent gap between stacked cubes, never overlapping
+
+  zone.updateMatrixWorld();
+  const targetWorld = zone.localToWorld(new THREE.Vector3(localX, localY, localZ));
+  const targetGround = zone.localToWorld(new THREE.Vector3(localX, localY + 3, localZ));
+
+  const startPos = mesh.position.clone();
+  const startRotY = mesh.rotation.y;
+  // gentle tilt only, keeps the cube's footprint close to its own slot
+  const finalRotX = (Math.random()-0.5)*0.18;
+  const finalRotZ = (Math.random()-0.5)*0.18;
+  const finalRotY = Math.random()*Math.PI*2;
+
+  let progress = 0;
+  function flyStep(){
+    progress += 0.055;
+    // recompute target each frame since the mat keeps slowly spinning
+    zone.updateMatrixWorld();
+    const finalPos = zone.localToWorld(new THREE.Vector3(localX, localY, localZ));
+    const highPos = zone.localToWorld(new THREE.Vector3(localX, localY + 3, localZ));
+
+    if (progress >= 1){
+      mesh.position.copy(finalPos);
+      mesh.rotation.set(finalRotX, finalRotY, finalRotZ);
+      cubeData.moving = false;
+      cubeData.sorted = true;
+
+      // reparent the cube onto the mat so it spins together with it (conserved on the pile)
+      const localPos = new THREE.Vector3(localX, localY, localZ);
+      scene.remove(mesh);
+      zone.add(mesh);
+      mesh.position.copy(localPos);
+      mesh.rotation.set(finalRotX, finalRotY - zone.rotation.y, finalRotZ);
+
+      score++;
+      updateScore();
+
+      // remove from active pool (mesh stays visible, piled on the mat -> conserved!)
+      cubes = cubes.filter(c => c !== cubeData);
+
+      if (cubes.length === 0){
+        won = true;
+        setTimeout(() => {
+          if (gameMode === 'free'){
+            showMessage('🎉 Bravo, petit artiste !', `Tu as placé <b>${score}</b> cubes et mélangé toutes les couleurs sur les plateaux !`);
+          } else {
+            showMessage('🎉 Bravo, champion du tri !', `Tu as bien trié <b>${score}</b> cubes sur <b>${totalCubes}</b> !`);
+          }
+        }, 300);
+      }
+      return;
+    }
+    mesh.position.lerpVectors(startPos, highPos, Math.min(progress*1.4, 1));
+    if (progress > 0.6){
+      const settleT = (progress - 0.6) / 0.4;
+      mesh.position.lerpVectors(highPos, finalPos, settleT);
+    }
+    mesh.rotation.y = startRotY + (finalRotY - startRotY) * progress;
+    requestAnimationFrame(flyStep);
+  }
+  flyStep();
+}
+
+// ---------- Mode selection ----------
+let gameMode = 'test'; // 'test' = trier par couleur, 'free' = mélanger librement, 'build' = construction libre
+
+const FIGURE_IDEAS = [
+  'une tour toute haute 🗼',
+  'une maison avec un toit 🏠',
+  'un escalier qui monte 🪜',
+  'un pont entre deux tours 🌉',
+  'un robot avec des bras 🤖',
+  'un bonhomme avec une tête 🧍',
+  'une pyramide 🔺',
+  'un château fort 🏰',
+  'un train tout en longueur 🚂',
+  'une fusée qui décolle 🚀'
+];
+
+function suggestFigure(){
+  const idea = FIGURE_IDEAS[Math.floor(Math.random()*FIGURE_IDEAS.length)];
+  setBanner('Et si tu construisais ' + idea + ' ? Glisse les cubes où tu veux !');
+}
+
+function bannerDefaultText(){
+  if (gameMode === 'free') return "Maintiens ton doigt sur un cube et pose-le sur n'importe quel plateau, mélange les couleurs comme tu veux ! 🎨";
+  if (gameMode === 'build') return "Pas de plateau ici ! Empile et arrange les cubes librement pour créer ta figure 🏗️";
+  return "Maintiens ton doigt sur un cube et glisse-le jusqu'au tapis de la même couleur ! 🎡";
+}
+
+function applyModeUI(){
+  document.getElementById('score-emoji').textContent = gameMode === 'free' ? '🎨' : '✅';
+  document.getElementById('title-badge').textContent =
+    gameMode === 'free' ? '🎨 Mélange Libre' : gameMode === 'build' ? '🏗️ Construction' : '🧊 Tri des Cubes';
+  setBanner(bannerDefaultText());
+}
+
+function startGame(mode){
+  gameMode = mode;
+  document.getElementById('start-screen').style.display = 'none';
+  if (mode !== 'build'){
+    camera.position.set(0, 19, 19);
+    camera.lookAt(0, 0, 0);
+  }
+  buildCamAngle = 0;
+  applyModeUI();
+  pourCubes();
+}
+
+document.getElementById('mode-test').addEventListener('click', () => startGame('test'));
+document.getElementById('mode-free').addEventListener('click', () => startGame('free'));
+document.getElementById('mode-build').addEventListener('click', () => startGame('build'));
+document.getElementById('mode-switch-btn').addEventListener('click', () => {
+  document.getElementById('message').style.display = 'none';
+  document.getElementById('start-screen').style.display = 'flex';
+});
+document.getElementById('finish-build-btn').addEventListener('click', () => {
+  showMessage('🎉 Quelle belle figure !', "Bravo pour ta construction, laisse libre cours à ton imagination !");
+});
+
+// ---------- "Music" = the Arabic alphabet recited on a loop ----------
+const musicBtn = document.getElementById('music-toggle-btn');
+let musicOn = false;
+let musicIndex = 0;
+let musicTimer = null;
+const speechSupported = ('speechSynthesis' in window);
+
+function speakNextLetter(){
+  if (!musicOn || !speechSupported) return;
+  const letter = SYMBOLS[musicIndex % SYMBOLS.length];
+  const utter = new SpeechSynthesisUtterance(letter);
+  utter.lang = 'ar-SA';
+  utter.rate = 0.75;
+  utter.pitch = 1.05;
+  utter.onend = () => {
+    musicIndex++;
+    if (musicOn) musicTimer = setTimeout(speakNextLetter, 500);
+  };
+  utter.onerror = () => {
+    musicIndex++;
+    if (musicOn) musicTimer = setTimeout(speakNextLetter, 500);
+  };
+  speechSynthesis.speak(utter);
+}
+
+function stopMusic(){
+  musicOn = false;
+  clearTimeout(musicTimer);
+  if (speechSupported) speechSynthesis.cancel();
+  musicBtn.textContent = '🔊 Musique alphabet';
+  musicBtn.classList.remove('playing');
+}
+
+musicBtn.addEventListener('click', () => {
+  if (!speechSupported){
+    musicBtn.textContent = '🔇 Non disponible';
+    return;
+  }
+  if (musicOn){
+    stopMusic();
+  } else {
+    musicOn = true;
+    musicIndex = 0;
+    musicBtn.textContent = '⏸️ Stopper l\'alphabet';
+    musicBtn.classList.add('playing');
+    speakNextLetter();
+  }
+});
+
+// ---------- Add cubes anytime (Mode Construction) ----------
+let addCount = 3;
+function refreshAddCount(){
+  document.getElementById('add-cubes-count').textContent = addCount;
+}
+document.getElementById('add-minus').addEventListener('click', () => {
+  addCount = Math.max(1, addCount - 1);
+  refreshAddCount();
+});
+document.getElementById('add-plus').addEventListener('click', () => {
+  addCount = Math.min(8, addCount + 1);
+  refreshAddCount();
+});
+document.getElementById('add-cubes-btn').addEventListener('click', () => {
+  addBuildCubes(addCount);
+});
+
+function addBuildCubes(n){
+  const placed = cubes.map(c => ({ x: c.mesh.position.x, z: c.mesh.position.z }));
+  for (let i=0;i<n;i++){
+    const colorIndex = Math.floor(Math.random()*COLORS.length);
+    const symbol = SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)];
+    const mesh = makeCube(colorIndex, symbol);
+    const floorPos = randomFloorPos(placed);
+    placed.push(floorPos);
+
+    mesh.position.set(floorPos.x, 9 + Math.random()*4, floorPos.z);
+    mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+    scene.add(mesh);
+
+    const cubeData = {
+      mesh, colorIndex, floorPos,
+      falling: true, landed: false, moving: false,
+      landY: CUBE_SIZE/2
+    };
+    mesh.userData = cubeData;
+    cubes.push(cubeData);
+  }
+  setBanner('Voilà ' + n + ' nouveaux cubes à ajouter à ta figure !');
+}
+
+// ---------- Start ----------
+// game begins once the player picks a mode on the start screen
+
+// ---------- Animate ----------
+let buildCamAngle = 0;
+function animate(){
+  requestAnimationFrame(animate);
+
+  // the mats slowly spin like little turntables, carrying their piled cubes with them
+  zones.forEach(zone => { zone.rotation.y += zone.userData.spinSpeed * 0.016; });
+
+  if (gameMode === 'build' && buildPlatform.visible){
+    // the construction plate slowly turns and shifts through colors
+    buildPlatform.rotation.y += 0.06 * 0.016;
+    platformHue = (platformHue + 0.0015) % 1;
+    buildPlatform.material.color.setHSL(platformHue, 0.5, 0.75);
+
+    // the camera gently orbits so the child can see the figure from every side
+    if (!draggingCube){
+      buildCamAngle += 0.045 * 0.016;
+      camera.position.x = Math.cos(buildCamAngle) * 19;
+      camera.position.z = Math.sin(buildCamAngle) * 19;
+      camera.position.y = 15;
+      camera.lookAt(0, 3, 0);
+    }
+  }
+
+  cubes.forEach(cubeData => {
+    if (cubeData.dragging) return; // position is driven directly by the pointer
+    if (cubeData.falling){
+      cubeData.mesh.position.y -= 0.2;
+      cubeData.mesh.rotation.x += 0.06;
+      cubeData.mesh.rotation.z += 0.04;
+      if (cubeData.mesh.position.y <= cubeData.landY){
+        cubeData.mesh.position.y = cubeData.landY;
+        cubeData.mesh.rotation.set(0,0,0);
+        cubeData.falling = false;
+        cubeData.landed = true;
+
+        if (gameMode === 'build' && cubeData.mesh.parent !== buildPlatform){
+          buildPlatform.updateMatrixWorld();
+          const localPos = buildPlatform.worldToLocal(cubeData.mesh.position.clone());
+          const localRotY = -buildPlatform.rotation.y;
+          scene.remove(cubeData.mesh);
+          buildPlatform.add(cubeData.mesh);
+          cubeData.mesh.position.copy(localPos);
+          cubeData.mesh.rotation.set(0, localRotY, 0);
+        }
+      }
+    } else if (cubeData.landed && !cubeData.moving && gameMode !== 'build'){
+      cubeData.mesh.rotation.y += 0.006;
+    }
+  });
+
+  if (draggingCube){
+    selectionRing.position.set(draggingCube.mesh.position.x, 0.05, draggingCube.mesh.position.z);
+    selectionRing.rotation.z += 0.02;
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+<script>
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
